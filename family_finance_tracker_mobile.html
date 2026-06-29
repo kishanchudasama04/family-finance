@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Family Finance Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
+:root {
+  --bg:#0b0d12; --surface:#13161f; --card:#191d28; --card2:#1e2233; --border:#272c3d;
+  --green:#22d98a; --red:#ff5270; --yellow:#fbbf24; --blue:#60a5fa;
+  --purple:#a78bfa; --orange:#fb923c; --pink:#f472b6;
+  --text:#e2e8f0; --muted:#5a6580;
+  --mono:'JetBrains Mono',monospace; --body:'Inter',sans-serif;
+  --safe-bottom: env(safe-area-inset-bottom, 16px);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:var(--body);min-height:100vh;-webkit-font-smoothing:antialiased;}
+
+/* ── KEYFRAMES ── */
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+@keyframes shimmer{0%{transform:translateX(-100%)}100%{transform:translateX(200%)}}
+@keyframes fadeSlideIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes countUp{from{opacity:0;transform:scale(0.85)}to{opacity:1;transform:scale(1)}}
+@keyframes ripple{0%{transform:scale(0);opacity:0.5}100%{transform:scale(4);opacity:0}}
+@keyframes cardIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+@keyframes tabSwitch{from{opacity:0;transform:translateX(6px)}to{opacity:1;transform:translateX(0)}}
+
+/* HEADER */
+.header{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;position:sticky;top:0;z-index:100;backdrop-filter:blur(10px);}
+.header h1{font-family:var(--mono);font-size:0.95rem;color:var(--green);}
+.header p{font-size:0.65rem;color:var(--muted);font-family:var(--mono);margin-top:2px;}
+.goal-pill{background:var(--card2);border:1px solid var(--border);border-radius:99px;padding:6px 13px;font-family:var(--mono);font-size:0.72rem;color:var(--yellow);display:flex;align-items:center;gap:7px;}
+.goal-dot{width:7px;height:7px;border-radius:50%;background:var(--yellow);animation:pulse 2s infinite;}
+
+.main{max-width:1200px;margin:0 auto;padding:16px 12px calc(32px + var(--safe-bottom));}
+
+/* PROGRESS */
+.progress-section{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px 20px;margin-bottom:16px;animation:cardIn 0.4s ease both;}
+.progress-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px;flex-wrap:wrap;gap:8px;}
+.progress-label{font-family:var(--mono);font-size:0.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+.progress-numbers .current{color:var(--green);font-size:1.6rem;font-weight:700;font-family:var(--mono);animation:countUp 0.5s ease both;}
+.progress-numbers .sep{color:var(--muted);margin:0 6px;font-family:var(--mono);}
+.progress-numbers .target{color:var(--muted);font-family:var(--mono);font-size:0.85rem;}
+.prog-bar{background:var(--border);border-radius:99px;height:14px;overflow:hidden;position:relative;}
+.prog-fill{height:14px;border-radius:99px;background:linear-gradient(90deg,#22d98a,#fbbf24);transition:width 0.9s cubic-bezier(.4,0,.2,1);min-width:0;position:relative;overflow:hidden;}
+/* Shimmer effect on progress bar */
+.prog-fill::after{content:'';position:absolute;top:0;left:0;width:50%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.25),transparent);animation:shimmer 2.5s infinite;}
+.prog-bottom{display:flex;justify-content:space-between;margin-top:7px;font-family:var(--mono);font-size:0.63rem;color:var(--muted);}
+.month-markers{display:flex;justify-content:space-between;margin-top:10px;}
+.mm{font-family:var(--mono);font-size:0.64rem;color:var(--muted);text-align:center;}
+.mm.active{color:var(--green);}
+.mm.done{color:var(--yellow);}
+
+/* KPI ROW */
+.kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px;}
+@media(max-width:700px){.kpi-row{grid-template-columns:repeat(2,1fr);gap:8px;}}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:13px 14px;position:relative;overflow:hidden;animation:cardIn 0.4s ease both;cursor:default;}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
+.kpi-label{font-family:var(--mono);font-size:0.62rem;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted);margin-bottom:6px;}
+.kpi-val{font-family:var(--mono);font-size:1.1rem;font-weight:700;animation:countUp 0.5s ease both;}
+.kpi-sub{font-family:var(--mono);font-size:0.6rem;color:var(--muted);margin-top:3px;line-height:1.5;}
+
+/* MEMBER GRID */
+.members-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px;}
+@media(max-width:600px){.members-grid{grid-template-columns:1fr;gap:12px;}}
+
+.member-card{background:var(--card);border:1px solid var(--border);border-radius:16px;overflow:hidden;animation:cardIn 0.45s ease both;position:relative;}
+/* Ripple container */
+.member-card .ripple-wrap{position:absolute;inset:0;overflow:hidden;pointer-events:none;border-radius:16px;}
+.member-card .ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,0.08);animation:ripple 0.6s ease-out forwards;pointer-events:none;}
+.member-header{padding:13px 16px;display:flex;align-items:center;gap:11px;border-bottom:1px solid var(--border);}
+.avatar{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.05rem;font-weight:700;font-family:var(--mono);flex-shrink:0;}
+.member-name-wrap{flex:1;min-width:0;}
+.member-name-wrap input.mname{background:none;border:none;outline:none;font-family:var(--body);font-size:0.92rem;font-weight:600;color:var(--text);width:100%;cursor:text;}
+.member-name-wrap input.mname:focus{border-bottom:1px dashed var(--muted);}
+.member-name-wrap small{font-size:0.62rem;color:var(--muted);font-family:var(--mono);}
+.member-net-wrap{text-align:right;flex-shrink:0;}
+.member-net{font-family:var(--mono);font-size:0.93rem;font-weight:700;}
+.member-net-wrap small{font-size:0.58rem;color:var(--muted);font-family:var(--mono);display:block;}
+
+.member-body{padding:13px 16px;}
+
+/* MONTH TABS — horizontal scroll on mobile */
+.month-tabs{display:flex;gap:5px;margin-bottom:14px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px;}
+.month-tabs::-webkit-scrollbar{display:none;}
+.mtab{padding:5px 13px;border-radius:99px;border:1px solid var(--border);font-family:var(--mono);font-size:0.7rem;cursor:pointer;background:var(--surface);color:var(--muted);transition:all 0.18s;white-space:nowrap;flex-shrink:0;-webkit-tap-highlight-color:transparent;}
+.mtab:active{transform:scale(0.94);}
+.mtab.active{background:var(--card2);color:var(--text);border-color:var(--green);}
+.mtab.has-data{border-color:rgba(251,191,36,0.35);color:var(--yellow);}
+.mtab.active.has-data{border-color:var(--green);color:var(--text);}
+
+/* Card body fade on tab switch */
+.card-body-inner{animation:tabSwitch 0.2s ease both;}
+
+/* SECTIONS */
+.section-label{font-family:var(--mono);font-size:0.63rem;text-transform:uppercase;letter-spacing:0.9px;color:var(--muted);margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;}
+.section-label span{color:var(--green);font-size:0.72rem;}
+
+/* ROWS */
+.rows-wrap{display:grid;gap:7px;margin-bottom:8px;}
+.entry-row{display:grid;grid-template-columns:1fr 90px 28px;gap:6px;align-items:center;}
+/* 16px minimum font for inputs — prevents iOS auto-zoom */
+.entry-row input.ename{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:9px 10px;color:var(--muted);font-family:var(--mono);font-size:max(16px, 0.73rem);outline:none;width:100%;transition:border-color 0.15s;}
+.entry-row input.ename:focus{border-color:var(--muted);color:var(--text);}
+.entry-row input.eamt{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:9px 8px;font-family:var(--mono);font-size:max(16px, 0.73rem);outline:none;width:100%;text-align:right;transition:border-color 0.15s;}
+.entry-row input.eamt.inc-amt{color:var(--green);}
+.entry-row input.eamt.inc-amt:focus{border-color:var(--green);}
+.entry-row input.eamt.exp-amt{color:var(--red);}
+.entry-row input.eamt.exp-amt:focus{border-color:var(--red);}
+.del-btn{background:none;border:none;color:var(--muted);cursor:pointer;font-size:0.8rem;padding:6px;line-height:1;transition:color 0.15s;min-width:28px;min-height:28px;display:flex;align-items:center;justify-content:center;}
+.del-btn:active{color:var(--red);}
+.add-btn{background:none;border:1px dashed var(--border);border-radius:8px;padding:9px;color:var(--muted);font-size:0.72rem;font-family:var(--mono);cursor:pointer;width:100%;margin-bottom:12px;transition:all 0.15s;-webkit-tap-highlight-color:transparent;}
+.add-btn:active{border-color:var(--green);color:var(--green);background:rgba(34,217,138,0.05);}
+
+.divider{border:none;border-top:1px solid var(--border);margin:10px 0;}
+
+/* CHIPS */
+.month-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;}
+.chip{padding:4px 10px;border-radius:99px;font-family:var(--mono);font-size:0.65rem;}
+.chip.inc{background:rgba(34,217,138,0.1);color:var(--green);border:1px solid rgba(34,217,138,0.2);}
+.chip.exp{background:rgba(255,82,112,0.1);color:var(--red);border:1px solid rgba(255,82,112,0.2);}
+.chip.pos{background:rgba(251,191,36,0.1);color:var(--yellow);border:1px solid rgba(251,191,36,0.2);}
+.chip.neg{background:rgba(255,82,112,0.08);color:var(--red);border:1px solid rgba(255,82,112,0.2);}
+
+/* CHARTS */
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px;}
+@media(max-width:600px){.charts-grid{grid-template-columns:1fr;gap:12px;}}
+.chart-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;animation:cardIn 0.5s ease both;}
+.chart-card h3{font-family:var(--mono);font-size:0.63rem;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:14px;}
+.chart-card canvas{max-height:200px;}
+@media(max-width:600px){.chart-card canvas{max-height:220px;}}
+
+/* TABLE — swipe hint on mobile */
+.table-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:16px;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+.table-card::-webkit-scrollbar{height:4px;}
+.table-card::-webkit-scrollbar-track{background:var(--border);border-radius:4px;}
+.table-card::-webkit-scrollbar-thumb{background:var(--muted);border-radius:4px;}
+.table-scroll-hint{display:none;font-family:var(--mono);font-size:0.6rem;color:var(--muted);text-align:center;margin-bottom:8px;}
+@media(max-width:700px){.table-scroll-hint{display:block;}}
+.table-card h3{font-family:var(--mono);font-size:0.63rem;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:8px;}
+table{width:100%;border-collapse:collapse;font-size:0.75rem;}
+th{padding:7px 10px;font-family:var(--mono);font-size:0.62rem;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted);border-bottom:1px solid var(--border);text-align:right;white-space:nowrap;}
+th:first-child{text-align:left;}
+td{padding:9px 10px;border-bottom:1px solid #1a1e2a;font-family:var(--mono);font-size:0.73rem;text-align:right;white-space:nowrap;}
+td:first-child{text-align:left;color:var(--text);}
+tr:last-child td{border-bottom:none;font-weight:700;color:var(--yellow);}
+.tpos{color:var(--green);}
+.tneg{color:var(--red);}
+.tcum{color:var(--yellow);font-weight:600;}
+.tcumn{color:var(--red);font-weight:600;}
+
+/* MEMBER COLORS */
+.m0 .avatar{background:rgba(96,165,250,0.15);color:var(--blue);border:1px solid rgba(96,165,250,0.3);}
+.m0 .member-header{border-bottom-color:rgba(96,165,250,0.2);}
+.m1 .avatar{background:rgba(167,139,250,0.15);color:var(--purple);border:1px solid rgba(167,139,250,0.3);}
+.m1 .member-header{border-bottom-color:rgba(167,139,250,0.2);}
+.m2 .avatar{background:rgba(251,191,36,0.12);color:var(--yellow);border:1px solid rgba(251,191,36,0.3);}
+.m2 .member-header{border-bottom-color:rgba(251,191,36,0.2);}
+.m3 .avatar{background:rgba(244,114,182,0.12);color:var(--pink);border:1px solid rgba(244,114,182,0.3);}
+.m3 .member-header{border-bottom-color:rgba(244,114,182,0.2);}
+.m0 .kpi::before{background:var(--blue);}
+.m1 .kpi::before{background:var(--purple);}
+.m2 .kpi::before{background:var(--yellow);}
+.m3 .kpi::before{background:var(--pink);}
+
+footer{text-align:center;margin-top:28px;font-family:var(--mono);font-size:0.6rem;color:var(--muted);padding-bottom:var(--safe-bottom);}
+
+/* COMMON EXPENSES SECTION */
+.common-section{background:var(--card);border:1px solid rgba(251,191,36,0.3);border-radius:16px;padding:18px 20px;margin-bottom:16px;position:relative;overflow:hidden;animation:cardIn 0.42s ease both;}
+.common-section::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--yellow),var(--orange));}
+.common-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:10px;}
+.common-title{display:flex;align-items:center;gap:10px;}
+.common-title h2{font-family:var(--mono);font-size:0.78rem;text-transform:uppercase;letter-spacing:1px;color:var(--yellow);}
+.common-badge{background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.3);border-radius:99px;padding:4px 12px;font-family:var(--mono);font-size:0.7rem;color:var(--yellow);}
+.common-total-wrap{text-align:right;}
+.common-total-label{font-family:var(--mono);font-size:0.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.8px;}
+.common-total-val{font-family:var(--mono);font-size:1.2rem;font-weight:700;color:var(--red);}
+.common-tabs{display:flex;gap:5px;margin-bottom:14px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+.common-tabs::-webkit-scrollbar{display:none;}
+.common-rows{display:grid;gap:7px;margin-bottom:8px;}
+.common-note{font-family:var(--mono);font-size:0.62rem;color:var(--muted);margin-top:10px;padding:8px 12px;background:rgba(251,191,36,0.05);border-radius:7px;border:1px solid rgba(251,191,36,0.1);}
+.kpi-common{background:var(--card);border:1px solid rgba(251,191,36,0.25);border-radius:12px;padding:13px 14px;position:relative;overflow:hidden;}
+.kpi-common::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--yellow);}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>👨‍👩‍👦‍👦 Family Finance Tracker</h1>
+    <p>Jul → Nov 2025 · 4 Members · Track together, save together</p>
+  </div>
+  <div class="goal-pill">
+    <div class="goal-dot"></div>
+    <span id="goalText">Goal: ₹1,00,000 by Nov</span>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- PROGRESS -->
+  <div class="progress-section">
+    <div class="progress-top">
+      <div class="progress-label">Combined Family Savings</div>
+      <div class="progress-numbers">
+        <span class="current" id="totalSaved">₹0</span>
+        <span class="sep">/</span>
+        <span class="target">₹1,00,000</span>
+      </div>
+    </div>
+    <div class="prog-bar"><div class="prog-fill" id="progFill" style="width:0%"></div></div>
+    <div class="prog-bottom">
+      <span>₹0</span>
+      <span id="progPct">0%</span>
+      <span>₹1,00,000</span>
+    </div>
+    <div class="month-markers">
+      <div class="mm" id="mm0">Jul</div>
+      <div class="mm" id="mm1">Aug</div>
+      <div class="mm" id="mm2">Sep</div>
+      <div class="mm" id="mm3">Oct</div>
+      <div class="mm" id="mm4">Nov 🎯</div>
+    </div>
+  </div>
+
+  <!-- KPI ROW -->
+  <div class="kpi-row" id="kpiRow"></div>
+
+  <!-- COMMON EXPENSES -->
+  <div class="common-section">
+    <div class="common-header">
+      <div class="common-title">
+        <span style="font-size:1.3rem;">🏠</span>
+        <div>
+          <h2>Common Expenses</h2>
+          <div style="font-family:var(--mono);font-size:0.6rem;color:var(--muted);margin-top:2px;">EMI · Rent · Bills · Gas — Family ke liye ek baar dalo</div>
+        </div>
+      </div>
+      <div class="common-total-wrap">
+        <div class="common-total-label">Total Common (All Months)</div>
+        <div class="common-total-val" id="commonTotalVal">₹0</div>
+      </div>
+    </div>
+    <div class="common-tabs" id="commonTabs"></div>
+    <div class="section-label" style="margin-bottom:10px;">
+      <span>Common Expenses — <span id="commonMonthLabel"></span></span>
+      <span id="commonMonthTotal" style="color:var(--red)">₹0</span>
+    </div>
+    <div class="common-rows" id="commonRows"></div>
+    <button class="add-btn" id="addCommonBtn">+ Add common expense (EMI / Rent / Electricity / Gas...)</button>
+    <div class="common-note">💡 Yeh expenses kisi bhi member ke account mein nahi dikhenge — sirf Family Total savings se seedha minus honge.</div>
+  </div>
+
+  <!-- MEMBER CARDS -->
+  <div class="members-grid" id="membersGrid"></div>
+
+  <!-- CHARTS -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <h3>Monthly Income vs Expense (Family Total)</h3>
+      <canvas id="barChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <h3>Member-wise Net Contribution</h3>
+      <canvas id="doughnutChart"></canvas>
+    </div>
+  </div>
+
+  <!-- LINE TREND CHART -->
+  <div class="chart-card" style="margin-bottom:20px;">
+    <h3>Income vs Expense — Monthly Trend</h3>
+    <canvas id="lineChart" style="max-height:220px;"></canvas>
+  </div>
+
+  <!-- TABLE -->
+  <div class="table-card">
+    <h3>Month-by-Month Summary</h3>
+    <div class="table-scroll-hint">← swipe to see all columns →</div>
+    <table>
+      <thead id="tableHead"></thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+</div>
+<footer>Family Finance Tracker · Data saved in this browser · Goal: ₹1,00,000 by November</footer>
+
+<script>
+const MONTHS = ['July','August','September','October','November'];
+const GOAL = 100000;
+const MEMBER_COLORS = ['#60a5fa','#a78bfa','#fbbf24','#f472b6'];
+const MEMBER_DEFAULTS = ['Kivi','Bhai','Papa','Mom'];
+const AVATARS = ['K','B','P','M'];
+
+// Data: 4 members × 5 months, each month has incomes[] and expenses[]
+function defaultMonth() {
+  return {
+    incomes: [{ name: '', amt: '' }],
+    expenses: [{ name: '', amt: '' }]
+  };
+}
+let data = {
+  names: [...MEMBER_DEFAULTS],
+  members: Array.from({length:4}, () => MONTHS.map(() => defaultMonth())),
+  common: MONTHS.map(() => ([{ name: '', amt: '' }]))
+};
+let activeTabs = [0,0,0,0];
+let activeCommonTab = 0;
+let barChart, doughChart, lineChart;
+
+function load() {
+  try {
+    // Clear any old data from previous versions
+    localStorage.removeItem('fft_v3');
+    localStorage.removeItem('fft_v2');
+    localStorage.removeItem('fft_v1');
+    const s = localStorage.getItem('fft_v4');
+    if (s) data = JSON.parse(s);
+    // ensure structure
+    if (!data.names) data.names = [...MEMBER_DEFAULTS];
+    if (!data.common) data.common = MONTHS.map(() => ([{ name: '', amt: '' }]));
+    while (data.common.length < 5) data.common.push([{ name: '', amt: '' }]);
+    while (data.members.length < 4) data.members.push(MONTHS.map(() => defaultMonth()));
+    data.members.forEach((m) => {
+      while (m.length < 5) m.push(defaultMonth());
+      m.forEach(month => {
+        if (!month.incomes) month.incomes = [{ name:'', amt:'' }];
+        if (!month.expenses) month.expenses = [{ name:'', amt:'' }];
+      });
+    });
+  } catch(e) {}
+}
+function save() {
+  try { localStorage.setItem('fft_v4', JSON.stringify(data)); } catch(e) {}
+}
+
+const fmt = n => n === 0 ? '₹0' : '₹' + Math.abs(Math.round(n)).toLocaleString('en-IN');
+const getInc = (p,m) => data.members[p][m].incomes.reduce((s,r)=>s+(parseFloat(r.amt)||0),0);
+const getExp = (p,m) => data.members[p][m].expenses.reduce((s,r)=>s+(parseFloat(r.amt)||0),0);
+const getNet = (p,m) => getInc(p,m) - getExp(p,m);
+const getCommonExp = (m) => data.common[m].reduce((s,r)=>s+(parseFloat(r.amt)||0),0);
+const getTotalCommonExp = () => MONTHS.reduce((_,__,mi)=>_+getCommonExp(mi),0);
+
+// ─── RENDER MEMBER CARD ───
+function renderCard(p) {
+  const mi = activeTabs[p];
+  const month = data.members[p][mi];
+  const card = document.getElementById('mcard-' + p);
+  if (!card) return;
+
+  // Update name in avatar
+  const nameArr = data.names[p] ? data.names[p].trim() : MEMBER_DEFAULTS[p];
+  card.querySelector('.avatar').textContent = nameArr[0].toUpperCase();
+
+  // Tabs
+  const tabsEl = card.querySelector('.month-tabs');
+  tabsEl.innerHTML = '';
+  MONTHS.forEach((mn, i) => {
+    const hasData = getInc(p,i)>0 || getExp(p,i)>0;
+    const btn = document.createElement('button');
+    btn.className = 'mtab' + (i===mi?' active':'') + (hasData?' has-data':'');
+    btn.textContent = mn.slice(0,3);
+    btn.onclick = () => { activeTabs[p]=i; renderCard(p); updateAll(); };
+    tabsEl.appendChild(btn);
+  });
+
+  // Body
+  const body = card.querySelector('.card-body-inner');
+  body.innerHTML = '';
+
+  // INCOME section
+  const incLabel = document.createElement('div');
+  incLabel.className = 'section-label';
+  incLabel.innerHTML = `Income — ${MONTHS[mi]} <span>${fmt(getInc(p,mi))}</span>`;
+  body.appendChild(incLabel);
+
+  const incRows = document.createElement('div');
+  incRows.className = 'rows-wrap';
+  month.incomes.forEach((row, ri) => {
+    const r = document.createElement('div');
+    r.className = 'entry-row';
+    const ni = inp('ename', row.name, 'e.g. Salary / Freelance');
+    ni.oninput = () => { data.members[p][mi].incomes[ri].name = ni.value; save(); updateAll(); };
+    const ai = inp('eamt inc-amt', row.amt, '0');
+    ai.type = 'number';
+    ai.oninput = () => { data.members[p][mi].incomes[ri].amt = ai.value; save(); updateAll(); };
+    const db = delBtn(() => {
+      if (data.members[p][mi].incomes.length > 1) {
+        data.members[p][mi].incomes.splice(ri,1); save(); renderCard(p); updateAll();
+      }
+    });
+    r.appendChild(ni); r.appendChild(ai); r.appendChild(db);
+    incRows.appendChild(r);
+  });
+  body.appendChild(incRows);
+
+  const addInc = document.createElement('button');
+  addInc.className = 'add-btn';
+  addInc.textContent = '+ Add income source';
+  addInc.onclick = () => { data.members[p][mi].incomes.push({name:'',amt:''}); save(); renderCard(p); updateAll(); };
+  body.appendChild(addInc);
+
+  const hr = document.createElement('hr');
+  hr.className = 'divider';
+  body.appendChild(hr);
+
+  // EXPENSE section
+  const expLabel = document.createElement('div');
+  expLabel.className = 'section-label';
+  expLabel.innerHTML = `Expenses — ${MONTHS[mi]} <span style="color:var(--red)">${fmt(getExp(p,mi))}</span>`;
+  body.appendChild(expLabel);
+
+  const expRows = document.createElement('div');
+  expRows.className = 'rows-wrap';
+  month.expenses.forEach((row, ri) => {
+    const r = document.createElement('div');
+    r.className = 'entry-row';
+    const ni = inp('ename', row.name, 'e.g. Home EMI / Food');
+    ni.oninput = () => { data.members[p][mi].expenses[ri].name = ni.value; save(); updateAll(); };
+    const ai = inp('eamt exp-amt', row.amt, '0');
+    ai.type = 'number';
+    ai.oninput = () => { data.members[p][mi].expenses[ri].amt = ai.value; save(); renderSummaryChips(p, body); updateAll(); };
+    const db = delBtn(() => {
+      if (data.members[p][mi].expenses.length > 1) {
+        data.members[p][mi].expenses.splice(ri,1); save(); renderCard(p); updateAll();
+      }
+    });
+    r.appendChild(ni); r.appendChild(ai); r.appendChild(db);
+    expRows.appendChild(r);
+  });
+  body.appendChild(expRows);
+
+  const addExp = document.createElement('button');
+  addExp.className = 'add-btn';
+  addExp.textContent = '+ Add expense item';
+  addExp.onclick = () => { data.members[p][mi].expenses.push({name:'',amt:''}); save(); renderCard(p); updateAll(); };
+  body.appendChild(addExp);
+
+  renderSummaryChips(p, body);
+  updateNetBadge(p);
+}
+
+function renderSummaryChips(p, body) {
+  const mi = activeTabs[p];
+  const inc = getInc(p,mi), exp = getExp(p,mi), net = inc-exp;
+  let chips = body.querySelector('.month-chips');
+  if (!chips) { chips = document.createElement('div'); chips.className='month-chips'; body.appendChild(chips); }
+  if (inc>0||exp>0) {
+    chips.innerHTML = `
+      <span class="chip inc">↑ ${fmt(inc)}</span>
+      <span class="chip exp">↓ ${fmt(exp)}</span>
+      <span class="chip ${net>=0?'pos':'neg'}">${net>=0?'+':'−'} ${fmt(Math.abs(net))}</span>
+    `;
+  } else chips.innerHTML='';
+}
+
+function updateNetBadge(p) {
+  let total=0;
+  for(let m=0;m<5;m++) total+=getNet(p,m);
+  const el = document.getElementById('mnet-'+p);
+  if(el){ el.textContent=fmt(total); el.className='member-net '+(total>=0?'tpos':'tneg'); }
+}
+
+function inp(cls, val, ph) {
+  const i = document.createElement('input');
+  i.className = cls; i.value = val || ''; i.placeholder = ph || '';
+  return i;
+}
+function delBtn(fn) {
+  const b = document.createElement('button');
+  b.className='del-btn'; b.textContent='✕'; b.onclick=fn; return b;
+}
+
+// ─── COMMON EXPENSES SECTION ───
+function buildCommonSection() {
+  // Tabs
+  const tabsEl = document.getElementById('commonTabs');
+  tabsEl.innerHTML = '';
+  MONTHS.forEach((mn, i) => {
+    const hasData = getCommonExp(i) > 0;
+    const btn = document.createElement('button');
+    btn.className = 'mtab' + (i===activeCommonTab?' active':'') + (hasData?' has-data':'');
+    btn.textContent = mn.slice(0,3);
+    btn.onclick = () => { activeCommonTab = i; buildCommonSection(); updateAll(); };
+    tabsEl.appendChild(btn);
+  });
+
+  // Month label & total
+  document.getElementById('commonMonthLabel').textContent = MONTHS[activeCommonTab];
+  document.getElementById('commonMonthTotal').textContent = fmt(getCommonExp(activeCommonTab));
+  document.getElementById('commonTotalVal').textContent = fmt(getTotalCommonExp());
+
+  // Rows
+  const rowsEl = document.getElementById('commonRows');
+  rowsEl.innerHTML = '';
+  data.common[activeCommonTab].forEach((row, ri) => {
+    const r = document.createElement('div');
+    r.className = 'entry-row';
+    const ni = inp('ename', row.name, 'e.g. Home EMI / Electricity / Gas Bill');
+    ni.oninput = () => { data.common[activeCommonTab][ri].name = ni.value; save(); buildCommonSection(); updateAll(); };
+    const ai = inp('eamt exp-amt', row.amt, '0');
+    ai.type = 'number';
+    ai.oninput = () => { data.common[activeCommonTab][ri].amt = ai.value; save(); buildCommonSection(); updateAll(); };
+    const db = delBtn(() => {
+      if (data.common[activeCommonTab].length > 1) {
+        data.common[activeCommonTab].splice(ri, 1);
+      } else {
+        data.common[activeCommonTab][0] = { name: '', amt: '' };
+      }
+      save(); buildCommonSection(); updateAll();
+    });
+    r.appendChild(ni); r.appendChild(ai); r.appendChild(db);
+    rowsEl.appendChild(r);
+  });
+
+  // Add button
+  document.getElementById('addCommonBtn').onclick = () => {
+    data.common[activeCommonTab].push({ name: '', amt: '' });
+    save(); buildCommonSection(); updateAll();
+  };
+}
+
+// ─── BUILD MEMBER CARDS ───
+function buildCards() {
+  const grid = document.getElementById('membersGrid');
+  grid.innerHTML='';
+  for(let p=0;p<4;p++){
+    const card = document.createElement('div');
+    card.className = `member-card m${p}`;
+    card.id = `mcard-${p}`;
+    card.innerHTML = `
+      <div class="ripple-wrap"></div>
+      <div class="member-header">
+        <div class="avatar">${AVATARS[p]}</div>
+        <div class="member-name-wrap">
+          <input class="mname" type="text" value="${data.names[p]}" placeholder="Name" data-p="${p}">
+          <small>Tap to rename</small>
+        </div>
+        <div class="member-net-wrap">
+          <div class="member-net tpos" id="mnet-${p}">₹0</div>
+          <small>5M net</small>
+        </div>
+      </div>
+      <div class="member-body">
+        <div class="month-tabs"></div>
+        <div class="card-body-inner"></div>
+      </div>
+    `;
+    card.querySelector('.mname').addEventListener('input', function(){
+      data.names[parseInt(this.dataset.p)] = this.value;
+      save(); updateAll();
+    });
+    grid.appendChild(card);
+    renderCard(p);
+  }
+}
+
+// ─── KPI ROW ───
+function buildKPI() {
+  const row = document.getElementById('kpiRow');
+  row.innerHTML='';
+  for(let p=0;p<4;p++){
+    let inc=0,exp=0;
+    for(let m=0;m<5;m++){inc+=getInc(p,m);exp+=getExp(p,m);}
+    const net=inc-exp;
+    const kpi=document.createElement('div');
+    kpi.className=`kpi m${p}`;
+    kpi.innerHTML=`
+      <div class="kpi-label">${data.names[p]||MEMBER_DEFAULTS[p]}</div>
+      <div class="kpi-val" style="color:${net>=0?'var(--green)':'var(--red)'}">${fmt(net)}</div>
+      <div class="kpi-sub">${fmt(inc)} in · ${fmt(exp)} out</div>
+    `;
+    row.appendChild(kpi);
+  }
+  // Common expenses KPI
+  const totalCommon = getTotalCommonExp();
+  const kpiC = document.createElement('div');
+  kpiC.className='kpi-common';
+  kpiC.innerHTML=`
+    <div class="kpi-label" style="font-family:var(--mono);font-size:0.62rem;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted);margin-bottom:6px;">🏠 Common Exp</div>
+    <div style="font-family:var(--mono);font-size:1.15rem;font-weight:700;color:var(--red)">${fmt(totalCommon)}</div>
+    <div style="font-family:var(--mono);font-size:0.62rem;color:var(--muted);margin-top:3px;">All members shared</div>
+  `;
+  row.appendChild(kpiC);
+}
+
+// ─── TABLE ───
+function updateTable() {
+  const head = document.getElementById('tableHead');
+  const body = document.getElementById('tableBody');
+  const names = data.names.map((n,i)=>n||MEMBER_DEFAULTS[i]);
+
+  head.innerHTML = `<tr>
+    <th>Month</th>
+    ${names.map(n=>`<th>${n} Inc</th>`).join('')}
+    <th>Total Inc</th>
+    ${names.map(n=>`<th>${n} Exp</th>`).join('')}
+    <th>Total Exp</th>
+    <th>Common Exp</th>
+    <th>Net</th>
+    <th>Cumulative</th>
+  </tr>`;
+
+  let rows='', cum=0;
+  const totals={inc:Array(4).fill(0),exp:Array(4).fill(0),tInc:0,tExp:0,tCommon:0,net:0};
+
+  MONTHS.forEach((mn,mi)=>{
+    const incs=Array.from({length:4},(_,p)=>getInc(p,mi));
+    const exps=Array.from({length:4},(_,p)=>getExp(p,mi));
+    const commonExp=getCommonExp(mi);
+    const tInc=incs.reduce((a,b)=>a+b,0);
+    const tExp=exps.reduce((a,b)=>a+b,0);
+    const net=tInc-tExp-commonExp;
+    cum+=net;
+    const hasAny=tInc>0||tExp>0||commonExp>0;
+    for(let p=0;p<4;p++){totals.inc[p]+=incs[p];totals.exp[p]+=exps[p];}
+    totals.tInc+=tInc;totals.tExp+=tExp;totals.tCommon+=commonExp;totals.net+=net;
+
+    rows+=`<tr>
+      <td>${mn}</td>
+      ${incs.map(v=>`<td class="tpos">${v>0?fmt(v):'—'}</td>`).join('')}
+      <td class="tpos">${tInc>0?fmt(tInc):'—'}</td>
+      ${exps.map(v=>`<td class="tneg">${v>0?fmt(v):'—'}</td>`).join('')}
+      <td class="tneg">${tExp>0?fmt(tExp):'—'}</td>
+      <td class="tneg">${commonExp>0?fmt(commonExp):'—'}</td>
+      <td class="${net>0?'tpos':net<0?'tneg':''}">${hasAny?(net>=0?'+':'−')+fmt(Math.abs(net)):'—'}</td>
+      <td class="${cum>=GOAL?'tcum':cum>=0?'tcum':'tcumn'}">${hasAny?fmt(cum):'—'}</td>
+    </tr>`;
+  });
+
+  rows+=`<tr>
+    <td>TOTAL</td>
+    ${totals.inc.map(v=>`<td class="tpos">${fmt(v)}</td>`).join('')}
+    <td class="tpos">${fmt(totals.tInc)}</td>
+    ${totals.exp.map(v=>`<td class="tneg">${fmt(v)}</td>`).join('')}
+    <td class="tneg">${fmt(totals.tExp)}</td>
+    <td class="tneg">${fmt(totals.tCommon)}</td>
+    <td class="${totals.net>=0?'tpos':'tneg'}">${fmt(totals.net)}</td>
+    <td class="${totals.net>=GOAL?'tcum':totals.net>=0?'tcum':'tcumn'}">${fmt(totals.net)}</td>
+  </tr>`;
+  body.innerHTML=rows;
+}
+
+// ─── CHARTS ───
+function updateCharts() {
+  const incByMonth = MONTHS.map((_,mi)=>Array.from({length:4},(_,p)=>getInc(p,mi)).reduce((a,b)=>a+b,0));
+  const expByMonth = MONTHS.map((_,mi)=>Array.from({length:4},(_,p)=>getExp(p,mi)).reduce((a,b)=>a+b,0) + getCommonExp(mi));
+  const netByMember = Array.from({length:4},(_,p)=>Math.max(0,MONTHS.reduce((s,_,mi)=>s+getNet(p,mi),0)));
+  const names = data.names.map((n,i)=>n||MEMBER_DEFAULTS[i]);
+
+  if(barChart){
+    barChart.data.datasets[0].data=incByMonth;
+    barChart.data.datasets[1].data=expByMonth;
+    barChart.update();
+  } else {
+    barChart=new Chart(document.getElementById('barChart').getContext('2d'),{
+      type:'bar',
+      data:{
+        labels:MONTHS.map(m=>m.slice(0,3)),
+        datasets:[
+          {label:'Income',data:incByMonth,backgroundColor:'rgba(34,217,138,0.65)',borderRadius:4},
+          {label:'Expense',data:expByMonth,backgroundColor:'rgba(255,82,112,0.65)',borderRadius:4},
+        ]
+      },
+      options:{
+        responsive:true,
+        plugins:{
+          legend:{labels:{color:'#94a3b8',font:{family:'JetBrains Mono',size:10}}},
+          tooltip:{callbacks:{label:ctx=>' ₹'+ctx.raw.toLocaleString('en-IN')}}
+        },
+        scales:{
+          x:{grid:{color:'#272c3d'},ticks:{color:'#94a3b8',font:{family:'JetBrains Mono',size:10}}},
+          y:{grid:{color:'#272c3d'},ticks:{color:'#94a3b8',font:{family:'JetBrains Mono',size:10},callback:v=>'₹'+(v/1000).toFixed(0)+'k'}}
+        }
+      }
+    });
+  }
+
+  if(doughChart){
+    doughChart.data.labels=names;
+    doughChart.data.datasets[0].data=netByMember;
+    doughChart.update();
+  } else {
+    doughChart=new Chart(document.getElementById('doughnutChart').getContext('2d'),{
+      type:'doughnut',
+      data:{
+        labels:names,
+        datasets:[{data:netByMember,backgroundColor:MEMBER_COLORS,borderColor:'#191d28',borderWidth:3}]
+      },
+      options:{
+        responsive:true,
+        plugins:{
+          legend:{position:'bottom',labels:{color:'#94a3b8',font:{family:'JetBrains Mono',size:10},padding:10}},
+          tooltip:{callbacks:{label:ctx=>' ₹'+ctx.raw.toLocaleString('en-IN')+' surplus'}}
+        }
+      }
+    });
+  }
+  if(lineChart){
+    lineChart.data.datasets[0].data=incByMonth;
+    lineChart.data.datasets[1].data=expByMonth;
+    lineChart.update();
+  } else {
+    lineChart=new Chart(document.getElementById('lineChart').getContext('2d'),{
+      type:'line',
+      data:{
+        labels:MONTHS,
+        datasets:[
+          {
+            label:'Income',
+            data:incByMonth,
+            borderColor:'#22d98a',
+            backgroundColor:'rgba(34,217,138,0.08)',
+            borderWidth:2.5,
+            pointBackgroundColor:'#22d98a',
+            pointRadius:5,
+            pointHoverRadius:7,
+            tension:0.35,
+            fill:true
+          },
+          {
+            label:'Expense',
+            data:expByMonth,
+            borderColor:'#ff5270',
+            backgroundColor:'rgba(255,82,112,0.08)',
+            borderWidth:2.5,
+            pointBackgroundColor:'#ff5270',
+            pointRadius:5,
+            pointHoverRadius:7,
+            tension:0.35,
+            fill:true
+          }
+        ]
+      },
+      options:{
+        responsive:true,
+        interaction:{mode:'index',intersect:false},
+        plugins:{
+          legend:{labels:{color:'#94a3b8',font:{family:'JetBrains Mono',size:10},usePointStyle:true}},
+          tooltip:{
+            backgroundColor:'#191d28',
+            borderColor:'#272c3d',
+            borderWidth:1,
+            titleColor:'#e2e8f0',
+            bodyColor:'#94a3b8',
+            titleFont:{family:'JetBrains Mono',size:11},
+            bodyFont:{family:'JetBrains Mono',size:10},
+            callbacks:{label:ctx=>' ₹'+ctx.raw.toLocaleString('en-IN')}
+          }
+        },
+        scales:{
+          x:{grid:{color:'#272c3d'},ticks:{color:'#94a3b8',font:{family:'JetBrains Mono',size:10}}},
+          y:{grid:{color:'#272c3d'},ticks:{color:'#94a3b8',font:{family:'JetBrains Mono',size:10},callback:v=>'₹'+(v/1000).toFixed(0)+'k'},beginAtZero:true}
+        }
+      }
+    });
+  }
+}
+function updateProgress() {
+  let total=0;
+  for(let p=0;p<4;p++) for(let m=0;m<5;m++) total+=getNet(p,m);
+  total -= getTotalCommonExp();
+  const pct=Math.min(100,Math.max(0,(total/GOAL)*100));
+  document.getElementById('totalSaved').textContent=fmt(total);
+  document.getElementById('progFill').style.width=pct+'%';
+  document.getElementById('progPct').textContent=pct.toFixed(1)+'% reached';
+
+  let cum=0;
+  MONTHS.forEach((_,mi)=>{
+    let mn=0;
+    for(let p=0;p<4;p++) mn+=getNet(p,mi);
+    mn -= getCommonExp(mi);
+    cum+=mn;
+    const el=document.getElementById('mm'+mi);
+    el.className='mm';
+    if(cum>=GOAL) el.classList.add('done');
+    else { let hasData=false; for(let p=0;p<4;p++) if(getInc(p,mi)>0) hasData=true; if(hasData) el.classList.add('active'); }
+  });
+}
+
+// ─── UPDATE ALL ───
+function updateAll() {
+  updateProgress();
+  buildKPI();
+  for(let p=0;p<4;p++) updateNetBadge(p);
+  updateTable();
+  updateCharts();
+}
+
+// INIT
+load();
+buildCards();
+buildCommonSection();
+updateAll();
+</script>
+</body>
+</html>
